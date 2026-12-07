@@ -1,5 +1,29 @@
 # Asimov-Meter
 
+<!-- BOOK-NAV-START -->
+## Contents
+
+| Chapter | Type |
+|---|---|
+| 01 · [Current MVP](#current-mvp) | Chapter |
+| 02 · [Repository structure](#repository-structure) | Chapter |
+| 03 · [Requirements](#requirements) | Chapter |
+| 04 · [Run from source](#run-from-source) | Chapter |
+| 05 · [Data and evidence rules](#data-and-evidence-rules) | Chapter |
+| 06 · [Not implemented](#not-implemented) | Chapter |
+| 07 · [Working with coding agents](#working-with-coding-agents) | Chapter |
+| 08 · [Engineering Audit & Handover — 2026-11-17](#engineering-audit-handover-2026-11-17) | Chapter |
+| 09 · [Confirmed findings](#confirmed-findings) | Section |
+| 10 · [Next actions](#next-actions) | Section |
+| 11 · [Examples Used](#examples-used) | Chapter |
+| 12 · [Comparison with Existing Open-Source Projects and Research Resources](#comparison-with-existing-open-source-projects-and-research-resources) | Chapter |
+| 13 · [Where Asimov-Meter is different](#where-asimov-meter-is-different) | Section |
+| 14 · [Where established projects are stronger](#where-established-projects-are-stronger) | Section |
+<!-- BOOK-NAV-END -->
+
+---
+
+
 **An evidence-first ledger for tracking observed AI and robotics impacts over time.**
 
 Asimov-Meter records sourced observations about benefits, harms, mixed outcomes and unknown effects. It helps researchers ask: *what was measured, for whom, over what period, using which method, and where is the evidence?*
@@ -155,8 +179,3 @@ The AI Incident Database has an established incident-reporting corpus; Responsib
 ### Evidence and limitations
 Preserve the distinction between reported and independently reviewed evidence. Require source, population, measurement method, unit and time period for each observation. Do not aggregate incompatible studies or interpret correlation as causation. This is a data-model comparison, not a comprehensive AI-impact assessment or validated global index.
 
----
-
-## Repository navigation
-
-[Alphabetical file index](FILE_INDEX.md)
