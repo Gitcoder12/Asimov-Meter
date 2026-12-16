@@ -93,8 +93,12 @@ class Observation:
         unknown = set(raw) - allowed
         if unknown:
             raise ValueError(f"unknown observation fields: {', '.join(sorted(unknown))}")
-        item = cls(**raw)
+        try:
+            item = cls(**raw)
+        except TypeError as exc:
+            raise ValueError(f"observation fields are missing or malformed: {exc}") from exc
         item.validate()
+        return item
         return item
 
     def validate(self) -> None:
@@ -106,7 +110,7 @@ class Observation:
             value = getattr(self, key)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{key} must be a non-empty string")
-            if len(value) > MAX_TEXT_LENGTH or any(ord(char) < 0x20 and char != "\\t" for char in value):
+            if len(value) > MAX_TEXT_LENGTH or any(ord(char) < 0x20 for char in value):
                 raise ValueError(f"{key} contains unsupported control characters or exceeds the text limit")
         if not isinstance(self.direction, str) or self.direction not in DIRECTIONS:
             raise ValueError(f"direction must be one of: {', '.join(sorted(DIRECTIONS))}")
@@ -115,7 +119,7 @@ class Observation:
         if isinstance(self.value, bool) or not isinstance(self.value, (int, float)) or not math.isfinite(self.value):
             raise ValueError("value must be a finite number")
         for label, value in (("period_start", self.period_start), ("period_end", self.period_end)):
-            if not isinstance(value, str) or not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", value):
+            if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
                 raise ValueError(f"{label} must be an ISO date (YYYY-MM-DD)")
         try:
             start = date.fromisoformat(self.period_start)
