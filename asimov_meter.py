@@ -179,7 +179,7 @@ def save_ledger(path: Path, items: list[Observation]) -> None:
             raise ValueError("ledger contains duplicate observation IDs")
         identifiers.add(item.id)
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps([asdict(item) for item in items], indent=2, ensure_ascii=False) + "\\n"
+    payload = json.dumps([asdict(item) for item in items], indent=2, ensure_ascii=False) + "\n"
     if len(payload.encode("utf-8")) > MAX_LEDGER_BYTES:
         raise ValueError(f"ledger exceeds the {MAX_LEDGER_BYTES // (1024 * 1024)} MB size limit")
     temp_name = None
