@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from asimov_meter import Observation, build_report, load_ledger, save_ledger
@@ -64,6 +65,71 @@ class ObservationTests(unittest.TestCase):
             save_ledger(path, [observation(), observation()])
             with self.assertRaises(ValueError):
                 load_ledger(path)
+
+
+    def test_rejects_credentials_malformed_ports_and_non_http_source_urls(self):
+        for url in (
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "//example.org/report",
+            "https://user:secret@example.org/report",
+            "https://example.org:bad/report",
+            "https://",
+        ):
+            with self.subTest(url=url):
+                with self.assertRaises(ValueError):
+                    observation(source_url=url)
+
+    def test_recorded_at_requires_timezone_offset(self):
+        with self.assertRaisesRegex(ValueError, "timezone offset"):
+            observation(recorded_at="2025-04-01T00:00:00")
+        with self.assertRaises(ValueError):
+            observation(recorded_at="not a timestamp")
+
+    def test_period_dates_require_iso_date_shape(self):
+        for value in ("20250101", "2025-1-1", "yesterday"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    observation(period_start=value)
+
+    def test_from_dict_normalizes_missing_required_fields(self):
+        with self.assertRaisesRegex(ValueError, "fields are missing"):
+            Observation.from_dict({"id": "missing-required-fields"})
+
+    def test_ledger_rejects_duplicate_json_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "observations.json"
+            path.write_text('[{"id":"one","id":"two"}]', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "duplicate JSON object key"):
+                load_ledger(path)
+
+    def test_ledger_file_size_is_bounded(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "observations.json"
+            path.write_text("[]" + (" " * 32), encoding="utf-8")
+            with patch("asimov_meter.MAX_LEDGER_BYTES", 8):
+                with self.assertRaisesRegex(ValueError, "size limit"):
+                    load_ledger(path)
+
+    def test_ledger_symlink_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target.json"
+            link = root / "link.json"
+            target.write_text("[]", encoding="utf-8")
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            with self.assertRaisesRegex(ValueError, "symbolic link"):
+                load_ledger(link)
+
+    def test_save_ledger_rejects_duplicate_ids_before_replace(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "observations.json"
+            with self.assertRaisesRegex(ValueError, "duplicate observation IDs"):
+                save_ledger(path, [observation(), observation()])
+            self.assertFalse(path.exists())
 
 
 if __name__ == "__main__":
