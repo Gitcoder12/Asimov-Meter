@@ -59,12 +59,12 @@ class ObservationTests(unittest.TestCase):
         self.assertEqual(report["group_count"], 3)
         self.assertTrue(all("population" in group and "method" in group for group in report["groups"]))
 
-    def test_ledger_rejects_duplicate_ids(self):
+    def test_ledger_rejects_duplicate_ids_before_saving(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "observations.json"
-            save_ledger(path, [observation(), observation()])
-            with self.assertRaises(ValueError):
-                load_ledger(path)
+            with self.assertRaisesRegex(ValueError, "duplicate observation IDs"):
+                save_ledger(path, [observation(), observation()])
+            self.assertFalse(path.exists())
 
 
     def test_rejects_credentials_malformed_ports_and_non_http_source_urls(self):
