@@ -61,5 +61,99 @@ class VisualizationTests(unittest.TestCase):
                 load_company_catalogue(path)
 
 
+    def test_catalogue_rejects_unsafe_and_malformed_urls(self):
+        for url in (
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "//example.org/model",
+            "https://user:secret@example.org/model",
+            "https://example.org:bad/model",
+            "https://",
+        ):
+            bad = {
+                "schema_version": "1.0",
+                "companies": [{
+                    "company": "Example",
+                    "sector": "Research",
+                    "products": [{"name": "Model", "source_url": url}],
+                }],
+            }
+            with self.subTest(url=url), tempfile.TemporaryDirectory() as temp_dir:
+                path = Path(temp_dir) / "catalogue.json"
+                path.write_text(json.dumps(bad), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    load_company_catalogue(path)
+
+    def test_catalogue_rejects_symlink_and_oversized_file(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            target = root / "target.json"
+            link = root / "link.json"
+            target.write_text(
+                json.dumps({"schema_version": "1.0", "companies": [{"company": "A", "sector": "B", "products": []}]}),
+                encoding="utf-8",
+            )
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            with self.assertRaisesRegex(ValueError, "symbolic link"):
+                load_company_catalogue(link)
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "large.json"
+            path.write_text(" " * 32, encoding="utf-8")
+            with patch("visualizations.MAX_CATALOGUE_BYTES", 16):
+                with self.assertRaisesRegex(ValueError, "5 MB"):
+                    load_company_catalogue(path)
+
+    def test_mindmap_collapses_newlines_and_mermaid_delimiters(self):
+        diagram = company_mindmap({
+            "companies": [{
+                "company": "Example\\n  root((Injected))",
+                "sector": "Research | fake node",
+                "products": [{"name": "Model\\n  evil"}],
+            }]
+        })
+        self.assertEqual(diagram.count("mindmap"), 1)
+        self.assertNotIn("root((Injected))", diagram)
+        self.assertNotIn("|", diagram)
+        self.assertIn("Example rootInjected", diagram)
+
+    def test_chart_rejects_non_finite_values_and_bad_dates(self):
+        base = {
+            "system": "Example",
+            "sector": "research",
+            "indicator": "task_success",
+            "unit": "percent",
+            "population": "cohort A",
+            "method": "benchmark v1",
+            "period_start": "2026-01-01",
+            "value": 10.0,
+        }
+        for value in (float("nan"), float("inf"), -float("inf"), True):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "finite numbers"):
+                    compatible_trend_chart([{**base, "value": value}])
+        for period in ("20260101", "2026-1-1", "not-a-date"):
+            with self.subTest(period=period):
+                with self.assertRaisesRegex(ValueError, "ISO dates"):
+                    compatible_trend_chart([{**base, "period_start": period}])
+
+    def test_chart_title_is_sanitized_before_mermaid_emission(self):
+        base = {
+            "system": "Example\\n  root((Injected))",
+            "sector": "research",
+            "indicator": "task_success",
+            "unit": "percent",
+            "population": "cohort A",
+            "method": "benchmark v1",
+            "period_start": "2026-01-01",
+            "value": 10.0,
+        }
+        chart = compatible_trend_chart([base])
+        self.assertNotIn("root((Injected))", chart)
+
+
 if __name__ == "__main__":
     unittest.main()
