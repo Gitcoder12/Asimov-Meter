@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from visualizations import company_mindmap, compatible_trend_chart, load_company_catalogue
@@ -110,15 +111,15 @@ class VisualizationTests(unittest.TestCase):
     def test_mindmap_collapses_newlines_and_mermaid_delimiters(self):
         diagram = company_mindmap({
             "companies": [{
-                "company": "Example\\n  root((Injected))",
+                "company": "Example" + chr(10) + "  root((Injected))",
                 "sector": "Research | fake node",
-                "products": [{"name": "Model\\n  evil"}],
+                "products": [{"name": "Model" + chr(10) + "  evil"}],
             }]
         })
         self.assertEqual(diagram.count("mindmap"), 1)
         self.assertNotIn("root((Injected))", diagram)
         self.assertNotIn("|", diagram)
-        self.assertIn("Example rootInjected", diagram)
+        self.assertIn("Example root Injected", diagram)
 
     def test_chart_rejects_non_finite_values_and_bad_dates(self):
         base = {
@@ -142,7 +143,7 @@ class VisualizationTests(unittest.TestCase):
 
     def test_chart_title_is_sanitized_before_mermaid_emission(self):
         base = {
-            "system": "Example\\n  root((Injected))",
+            "system": "Example" + chr(10) + "  root((Injected))",
             "sector": "research",
             "indicator": "task_success",
             "unit": "percent",
