@@ -97,8 +97,11 @@ def load_company_catalogue(path: Path) -> dict[str, Any]:
 
 def _mermaid_safe(label: Any) -> str:
     """Collapse controls and Mermaid syntax delimiters before emitting a label."""
-    text = _safe_text(label, "Mermaid label", MAX_LABEL_LENGTH)
-    text = re.sub(r"[\x00-\x1f\x7f-\x9f\[\]{}()#|]", " ", text)
+    if not isinstance(label, str) or not label.strip():
+        raise ValueError("Mermaid label must be a non-empty string")
+    if len(label) > MAX_LABEL_LENGTH:
+        raise ValueError(f"Mermaid label exceeds the {MAX_LABEL_LENGTH}-character limit")
+    text = re.sub(r"[\x00-\x1f\x7f-\x9f\[\]{}()#|]", " ", label)
     text = text.replace('"', "'")
     text = re.sub(r"\s+", " ", text).strip()
     if not text:
