@@ -165,3 +165,17 @@ Preserve the distinction between reported and independently reviewed evidence. R
 ## Company progress meter and Asimov principles
 
 See [AI + Robotics company deployment meter](docs/COMPANY_PROGRESS_METER.md) for evidence-linked company progress bars, and [Asimov's Laws of Robotics](docs/ASIMOV_PRINCIPLES.md) for the Zeroth Law, Three Laws and real-world limitations. Bars are ordinal deployment-stage estimates—not intelligence, performance, safety or impact scores.
+
+## Engineering magazines & research journals
+
+**Technology magazines**
+- [IEEE Spectrum](https://spectrum.ieee.org/) — AI, robotics and applied engineering.
+- [MIT Technology Review](https://www.technologyreview.com/) — AI deployment, impact and governance.
+- [WIRED](https://www.wired.com/) — technology's social and economic context.
+
+**Peer-reviewed research**
+- [Nature Machine Intelligence](https://www.nature.com/natmachintell/) — machine intelligence and its implications.
+- [Science Robotics](https://www.science.org/journal/scirobotics) — robotics systems and measured outcomes.
+- [Journal of Responsible Technology](https://www.sciencedirect.com/journal/journal-of-responsible-technology) — responsible technology assessment.
+
+**Evidence rule:** preserve study design, population, period, units, provenance and verification state. Do not infer causality or combine incompatible impact measures.
