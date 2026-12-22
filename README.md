@@ -160,3 +160,8 @@ Preserve the distinction between reported and independently reviewed evidence. R
 ## Repository navigation
 
 [Alphabetical file index](FILE_INDEX.md)
+
+
+## Company progress meter and Asimov principles
+
+See [AI + Robotics company deployment meter](docs/COMPANY_PROGRESS_METER.md) for evidence-linked company progress bars, and [Asimov's Laws of Robotics](docs/ASIMOV_PRINCIPLES.md) for the Zeroth Law, Three Laws and real-world limitations. Bars are ordinal deployment-stage estimates—not intelligence, performance, safety or impact scores.
