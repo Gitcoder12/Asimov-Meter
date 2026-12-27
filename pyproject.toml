@@ -21,7 +21,12 @@ classifiers = [
 asimov-meter = "asimov_meter:main"
 
 [tool.setuptools]
-py-modules = ["asimov_meter"]
+py-modules = ["asimov_meter", "visualizations"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff.lint]
+# JSON/schema validation intentionally raises ValueError uniformly for callers and CLI error handling.
+ignore = ["TRY004"]
