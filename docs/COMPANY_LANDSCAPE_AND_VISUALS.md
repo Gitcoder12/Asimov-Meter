@@ -6,7 +6,7 @@ The sourced product directory lives in data/company_landscape.json. It includes 
 
 ## Mind map
 
-Generate the Mermaid mind map from the catalogue:
+Generate the Mermaid mind map from the catalogue (pass `--catalogue path/to/file.json` to render a custom catalogue):
 
     python tools/render_company_mindmap.py
 
@@ -14,7 +14,7 @@ This shows company → sector → products. It is a directory, not a performance
 
 ## Charts
 
-Numeric charts are generated only for compatible observations. The compatibility key is system, sector, indicator, unit, population and method. A trend chart rejects mixed units or methods rather than normalizing them silently.
+Numeric charts are generated only for compatible observations via `visualizations.compatible_trend_chart(...)` (accepting either `Observation` records from `asimov_meter.load_ledger` or matching dictionaries). The compatibility key is system, sector, indicator, unit, population and method. A trend chart rejects mixed units, methods, non-finite values, or invalid ISO dates rather than normalizing them silently.
 
 Recommended visual layers:
 - Company/product mind map: organizations and their public products/services.

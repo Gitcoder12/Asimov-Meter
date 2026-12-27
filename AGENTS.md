@@ -4,7 +4,7 @@
 An evidence-first ledger for sourced observations about AI and robotics impacts over time. It is descriptive infrastructure, not a universal AI score or causal-inference engine.
 
 ## Codebase map
-`asimov_meter.py` validates observations, stores the local JSON ledger, groups compatible records and exports CSV. `data/observations.json` is intentionally empty. The JSON Schema, methodology, data dictionary and tests define current behavior.
+`asimov_meter.py` validates observations, stores the local JSON ledger, groups compatible records and exports CSV. `visualizations.py` validates the sourced company/product catalogue (`data/company_landscape.json`) and renders Mermaid mind maps and single-series comparable trend charts; `tools/render_company_mindmap.py` prints the catalogue mind map. `data/observations.json` is intentionally empty. The JSON Schema, methodology, data dictionary and tests define current behavior.
 
 ## Before every task
 1. Read this file, `SKILLS.md`, `PROJECT_STATUS.md` and the relevant skill.
@@ -24,10 +24,11 @@ An evidence-first ledger for sourced observations about AI and robotics impacts 
 
 ## Verification commands
 - `python -m unittest discover -s tests -v`
-- `python -m py_compile asimov_meter.py tests/test_asimov_meter.py`
+- `python -m py_compile asimov_meter.py visualizations.py tools/render_company_mindmap.py tests/test_asimov_meter.py tests/test_visualizations.py`
 - `python asimov_meter.py --help`
 - `python asimov_meter.py list`
 - `python asimov_meter.py report`
+- `python tools/render_company_mindmap.py`
 
 Run relevant checks after edits. If an environment prevents a command, mark it **not run**; do not infer success. Add regression tests for behavior changes and inspect the actual generated outputs.
 

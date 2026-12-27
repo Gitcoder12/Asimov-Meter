@@ -9,6 +9,8 @@ import argparse
 import csv
 import json
 import math
+import os
+import re
 import sys
 import tempfile
 import uuid
@@ -21,6 +23,43 @@ from urllib.parse import urlparse
 
 DIRECTIONS = {"benefit", "harm", "mixed", "unknown"}
 VERIFICATION = {"reported", "independently_verified"}
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+REQUIRED_FIELDS = (
+    "id",
+    "system",
+    "sector",
+    "indicator",
+    "direction",
+    "value",
+    "unit",
+    "period_start",
+    "period_end",
+    "population",
+    "method",
+    "source_url",
+    "verification",
+)
+
+
+def _validate_iso_date(value: Any, field_name: str) -> date:
+    if not isinstance(value, str) or not ISO_DATE_RE.fullmatch(value):
+        raise ValueError(f"{field_name} must be an ISO date (YYYY-MM-DD)")
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"{field_name} must be an ISO date (YYYY-MM-DD)") from exc
+
+
+def _validate_http_url(url: Any, field_name: str = "source_url") -> None:
+    if not isinstance(url, str) or not url.strip() or any(ch.isspace() for ch in url):
+        raise ValueError(f"{field_name} must be an absolute HTTP(S) URL")
+    parsed = urlparse(url)
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"{field_name} must be an absolute HTTP(S) URL") from exc
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or (port is not None and not (1 <= port <= 65535)):
+        raise ValueError(f"{field_name} must be an absolute HTTP(S) URL")
 
 
 @dataclass(frozen=True)
@@ -42,21 +81,22 @@ class Observation:
     recorded_at: str = ""
 
     @classmethod
-    def create(cls, **values: Any) -> "Observation":
+    def create(cls, **values: Any) -> Observation:
         values.setdefault("id", str(uuid.uuid4()))
         values.setdefault("recorded_at", datetime.now(timezone.utc).isoformat())
-        item = cls(**values)
-        item.validate()
-        return item
+        return cls.from_dict(values)
 
     @classmethod
-    def from_dict(cls, raw: dict[str, Any]) -> "Observation":
+    def from_dict(cls, raw: dict[str, Any]) -> Observation:
         if not isinstance(raw, dict):
             raise ValueError("each observation must be a JSON object")
         allowed = set(cls.__dataclass_fields__)
         unknown = set(raw) - allowed
         if unknown:
             raise ValueError(f"unknown observation fields: {', '.join(sorted(unknown))}")
+        missing = [field for field in REQUIRED_FIELDS if field not in raw]
+        if missing:
+            raise ValueError(f"missing required observation fields: {', '.join(missing)}")
         item = cls(**raw)
         item.validate()
         return item
@@ -66,23 +106,24 @@ class Observation:
             value = getattr(self, key)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{key} must be a non-empty string")
+        if not isinstance(self.notes, str):
+            raise ValueError("notes must be a string")
+        if not isinstance(self.recorded_at, str):
+            raise ValueError("recorded_at must be a string")
         if self.direction not in DIRECTIONS:
             raise ValueError(f"direction must be one of: {', '.join(sorted(DIRECTIONS))}")
         if self.verification not in VERIFICATION:
             raise ValueError(f"verification must be one of: {', '.join(sorted(VERIFICATION))}")
         if isinstance(self.value, bool) or not isinstance(self.value, (int, float)) or not math.isfinite(self.value):
             raise ValueError("value must be a finite number")
-        try:
-            start = date.fromisoformat(self.period_start)
-            end = date.fromisoformat(self.period_end)
-        except (TypeError, ValueError) as exc:
-            raise ValueError("period_start and period_end must be ISO dates (YYYY-MM-DD)") from exc
+        start = _validate_iso_date(self.period_start, "period_start")
+        end = _validate_iso_date(self.period_end, "period_end")
         if end < start:
             raise ValueError("period_end cannot be earlier than period_start")
-        parsed = urlparse(self.source_url)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            raise ValueError("source_url must be an absolute HTTP(S) URL")
+        _validate_http_url(self.source_url)
         if self.recorded_at:
+            if not any(sep in self.recorded_at for sep in ("T", "t", " ")):
+                raise ValueError("recorded_at must be an ISO-8601 timestamp")
             try:
                 datetime.fromisoformat(self.recorded_at.replace("Z", "+00:00"))
             except ValueError as exc:
@@ -102,19 +143,41 @@ def load_ledger(path: Path) -> list[Observation]:
     return items
 
 
-def save_ledger(path: Path, items: list[Observation]) -> None:
+def _atomic_write(path: Path, write_fn: Any, *, newline: str | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps([asdict(item) for item in items], indent=2, ensure_ascii=False) + "\n"
-    temp_name = None
+    temp_name: str | None = None
     try:
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+        with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            newline=newline,
+            dir=path.parent,
+            delete=False,
+        ) as stream:
             temp_name = stream.name
-            stream.write(payload)
+            write_fn(stream)
             stream.flush()
+            os.fsync(stream.fileno())
         Path(temp_name).replace(path)
     finally:
         if temp_name and Path(temp_name).exists():
             Path(temp_name).unlink()
+
+
+def save_ledger(path: Path, items: list[Observation]) -> None:
+    payload = json.dumps([asdict(item) for item in items], indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    _atomic_write(path, lambda stream: stream.write(payload))
+
+
+def export_csv(path: Path, items: list[Observation]) -> None:
+    fieldnames = list(Observation.__dataclass_fields__)
+
+    def _write(stream: Any) -> None:
+        writer = csv.DictWriter(stream, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(asdict(item) for item in items)
+
+    _atomic_write(path, _write, newline="")
 
 
 def build_report(items: list[Observation]) -> dict[str, Any]:
@@ -137,7 +200,7 @@ def build_report(items: list[Observation]) -> dict[str, Any]:
             "observation_count": len(records),
             "min": min(values),
             "max": max(values),
-            "mean": round(sum(values) / len(values), 6),
+            "mean": round(math.fsum(values) / len(values), 6),
             "directions": {direction: sum(record.direction == direction for record in records) for direction in sorted(DIRECTIONS)},
             "independently_verified_count": sum(record.verification == "independently_verified" for record in records),
             "source_urls": sorted({record.source_url for record in records}),
@@ -165,11 +228,21 @@ def _add(args: argparse.Namespace) -> int:
     return 0
 
 
+def _add_ledger_arg(parser: argparse.ArgumentParser, *, default: Any) -> None:
+    parser.add_argument(
+        "--ledger",
+        type=Path,
+        default=default,
+        help="path to JSON ledger file (default: data/observations.json)",
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Record sourced observations about AI and robotics impacts.")
-    parser.add_argument("--ledger", type=Path, default=Path("data/observations.json"))
+    _add_ledger_arg(parser, default=Path("data/observations.json"))
     sub = parser.add_subparsers(dest="command", required=True)
     add = sub.add_parser("add", help="append one sourced observation")
+    _add_ledger_arg(add, default=argparse.SUPPRESS)
     for flag, help_text in [
         ("system", "AI/robotics system or intervention name"),
         ("sector", "sector or domain"),
@@ -186,9 +259,12 @@ def main(argv: list[str] | None = None) -> int:
     add.add_argument("--verification", default="reported", choices=sorted(VERIFICATION))
     add.add_argument("--value", required=True, type=float)
     add.add_argument("--notes", default="")
-    sub.add_parser("list", help="list stored observations")
-    sub.add_parser("report", help="summarize compatible indicator groups")
+    list_parser = sub.add_parser("list", help="list stored observations")
+    _add_ledger_arg(list_parser, default=argparse.SUPPRESS)
+    report_parser = sub.add_parser("report", help="summarize compatible indicator groups")
+    _add_ledger_arg(report_parser, default=argparse.SUPPRESS)
     export = sub.add_parser("export-csv", help="export observations to CSV")
+    _add_ledger_arg(export, default=argparse.SUPPRESS)
     export.add_argument("output", type=Path)
     args = parser.parse_args(argv)
     try:
@@ -200,11 +276,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "report":
             print(json.dumps(build_report(items), indent=2, ensure_ascii=False))
         elif args.command == "export-csv":
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            with args.output.open("w", encoding="utf-8", newline="") as stream:
-                writer = csv.DictWriter(stream, fieldnames=list(Observation.__dataclass_fields__))
-                writer.writeheader()
-                writer.writerows(asdict(item) for item in items)
+            export_csv(args.output, items)
         return 0
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         print(f"asimov-meter: {exc}", file=sys.stderr)
